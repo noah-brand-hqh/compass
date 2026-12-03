@@ -17,7 +17,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#16110d);--ink:light-dark(#2a1c10,#f3ebe1);--soft:light-dark(#6d5d4f,#b9a998);--line:light-dark(#eadfd2,#3a2d22);--panel:light-dark(#faf6f1,#211912);--or:#E07A1F;--br:light-dark(#3D2817,#e9dccb);--gold:light-dark(#C8A464,#8c7444);--tint:light-dark(#fdf0e3,#33220f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:72px}
+html{scroll-padding-top:120px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
 a{color:var(--or);text-underline-offset:2px}
 .band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
@@ -52,8 +52,17 @@ h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:
 .line{margin-bottom:48px}
 .line>h2{font-size:28px;line-height:1.15;margin:0 0 6px;color:var(--br);font-weight:900}
 .line>p{margin:0 0 18px;max-width:75ch;color:var(--soft)}
-h3{font-size:17px;margin:26px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:baseline}
-h3 small{color:var(--soft);font-weight:400;font-size:14px}
+h3{font-size:19px;line-height:1.3;margin:32px 0 4px;padding:10px 14px;border-radius:8px;background:var(--tint);color:var(--br);display:flex;gap:10px;align-items:center;flex-wrap:wrap;scroll-margin-top:120px}
+h3 small{background:var(--or);color:#fff;font-weight:700;font-size:13px;padding:1px 9px;border-radius:99px;white-space:nowrap}
+.chips{display:flex;gap:8px;overflow-x:auto;max-width:1240px;margin:0 auto;padding:8px max(5vw,16px) 10px}
+.chips[hidden]{display:none}
+@media(min-width:700px){.chips{flex-wrap:wrap;overflow:visible}}
+@media(max-width:699px){.chips{scrollbar-width:none}}
+.chip{flex:none;font:inherit;font-size:14px;min-height:40px;padding:4px 14px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;white-space:nowrap}
+.chip b{margin-left:6px;color:var(--soft);font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true]{background:var(--br);border-color:var(--br);color:var(--bg)}
+.chip[aria-pressed=true] b{color:inherit}
+.chip:focus-visible{outline:2px solid var(--or);outline-offset:2px}
 .item{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:6px 28px;padding:16px 0;border-bottom:1px solid var(--line)}
 .name{font-weight:700;font-size:17px;margin:0;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .sub{font-size:14px;color:var(--soft);margin:2px 0 6px}
@@ -117,7 +126,7 @@ h3 small{color:var(--soft);font-weight:400;font-size:14px}
     <div class="fig" id="fig"><svg id="rose" role="img" aria-label="四条业务线指南针"></svg></div>
   </div>
 </header>
-<nav class="tabs" aria-label="业务线"><div class="wrap" id="tabs" role="tablist"></div></nav>
+<nav class="tabs" aria-label="业务线"><div class="wrap" id="tabs" role="tablist"></div><div class="chips" id="chips" aria-label="分组" hidden></div></nav>
 <main class="band" style="padding-top:24px">
   <div class="wrap">
     <div class="tools">
@@ -147,7 +156,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const safeUrl = u => /^https?:\/\//i.test(String(u||'').trim()) ? String(u).trim() : '';
 const link = (u, label) => { const s = safeUrl(u); return s ? `<a href="${esc(s)}" target="_blank" rel="noopener">${esc(label || s.replace(/^https?:\/\//,'').replace(/\/$/,''))}</a>` : esc(u); };
 const keyOf = (l, it) => l + '|' + (it.name || '');
-let data = null, cur = 0;
+let data = null, cur = 0, grp = '';
 const $ = id => document.getElementById(id);
 const rose = $('rose');
 const BEAR = [0, 90, 180, 270];
@@ -202,6 +211,19 @@ const renderTabs = () => {
   const names = ['全部', ...data.lines.map(l => l.short)];
   $('tabs').innerHTML = names.map((n, i) => `<button class="tab" role="tab" aria-selected="${i === cur}" data-i="${i}">${esc(n)}</button>`).join('');
   $('tabs').querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { location.hash = +b.dataset.i ? 'line-' + b.dataset.i : 'all'; }));
+  const box = $('chips');
+  if (!cur) { box.hidden = true; box.innerHTML = ''; return; }
+  const l = data.lines[cur - 1];
+  const all = l.groups.reduce((s, g) => s + g.items.length, 0);
+  box.hidden = false;
+  box.innerHTML = [['', '全部分组', all], ...l.groups.map(g => [g.title, g.title, g.items.length])].map(c => `<button class="chip" aria-pressed="${c[0] === grp}" data-g="${esc(c[0])}">${esc(c[1])}<b>${c[2]}</b></button>`).join('');
+  box.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
+    grp = b.dataset.g;
+    box.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b));
+    render();
+    const top = $('list').getBoundingClientRect().top;
+    if (top < 0) window.scrollBy(0, top - 130);
+  }));
 };
 
 const contactHtml = c => {
@@ -215,7 +237,7 @@ const render = () => {
   const added = new Set(data.added || []);
   let shown = 0;
   const html = data.lines.filter((l, i) => !cur || cur === i + 1).map(l => {
-    const groups = l.groups.map(g => {
+    const groups = l.groups.filter(g => !cur || !grp || g.title === grp).map(g => {
       const items = g.items.filter(it => {
         if (pri && it.priority !== pri) return false;
         if (onlyNew && !added.has(keyOf(l.id, it))) return false;
@@ -246,7 +268,9 @@ const render = () => {
 
 const route = () => {
   const m = location.hash.match(/^#line-([1-4])$/);
-  cur = m ? +m[1] : 0;
+  const nc = m ? +m[1] : 0;
+  if (nc !== cur) grp = '';
+  cur = nc;
   if (!data) return;
   renderTabs(); render(); drawRose();
 };
